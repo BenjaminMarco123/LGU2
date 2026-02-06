@@ -1,0 +1,832 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Documents Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: {
+                            50: '#eff6ff',
+                            100: '#dbeafe',
+                            500: '#3b82f6',
+                            600: '#2563eb',
+                            700: '#1d4ed8',
+                        },
+                        secondary: {
+                            500: '#8b5cf6',
+                            600: '#7c3aed',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        .document-card {
+            transition: all 0.3s ease;
+        }
+        .document-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+        }
+        .file-icon {
+            font-size: 2.5rem;
+        }
+        .confidence-bar {
+            height: 6px;
+            border-radius: 3px;
+            overflow: hidden;
+        }
+        .confidence-fill {
+            height: 100%;
+            transition: width 0.5s ease;
+        }
+        .topic-tag {
+            transition: all 0.2s ease;
+        }
+        .topic-tag:hover {
+            transform: scale(1.05);
+        }
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            display: inline-block;
+            margin-right: 6px;
+        }
+        .status-completed {
+            background-color: #10b981;
+            box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.2);
+        }
+        .status-pending {
+            background-color: #f59e0b;
+            box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.2);
+        }
+        .status-draft {
+            background-color: #6b7280;
+            box-shadow: 0 0 0 2px rgba(107, 114, 128, 0.2);
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <div class="container mx-auto px-4 py-8">
+        <!-- Header -->
+        <header class="mb-10">
+            <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-6">
+                <div>
+                    <h1 class="text-3xl font-bold text-gray-800">Document Management System</h1>
+                    <p class="text-gray-600 mt-2">AI-powered document analysis and management</p>
+                </div>
+                <div class="mt-4 md:mt-0">
+                    <div class="text-sm text-gray-500 bg-gray-100 px-4 py-2 rounded-lg">
+                        <i class="fas fa-code mr-2"></i>
+                        API: <code>/api/documents</code>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- Stats Cards -->
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-10">
+            <div class="bg-white rounded-xl shadow p-6">
+                <div class="flex items-center">
+                    <div class="p-3 rounded-lg bg-blue-100 text-blue-600 mr-4">
+                        <i class="fas fa-file-alt text-xl"></i>
+                    </div>
+                    <div>
+                        <p class="text-sm text-gray-500">Total Documents</p>
+                        <h3 id="total-documents" class="text-2xl font-bold text-gray-800">0</h3>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="bg-white rounded-xl shadow p-6">
+                <div class="flex items-center">
+                    <div class="p-3 rounded-lg bg-green-100 text-green-600 mr-4">
+                        <i class="fas fa-robot text-xl"></i>
+                    </div>
+                    <div>
+                        <p class="text-sm text-gray-500">AI Processed</p>
+                        <h3 id="ai-processed" class="text-2xl font-bold text-gray-800">0</h3>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="bg-white rounded-xl shadow p-6">
+                <div class="flex items-center">
+                    <div class="p-3 rounded-lg bg-purple-100 text-purple-600 mr-4">
+                        <i class="fas fa-balance-scale text-xl"></i>
+                    </div>
+                    <div>
+                        <p class="text-sm text-gray-500">Ordinances</p>
+                        <h3 id="ordinance-count" class="text-2xl font-bold text-gray-800">0</h3>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="bg-white rounded-xl shadow p-6">
+                <div class="flex items-center">
+                    <div class="p-3 rounded-lg bg-amber-100 text-amber-600 mr-4">
+                        <i class="fas fa-chart-line text-xl"></i>
+                    </div>
+                    <div>
+                        <p class="text-sm text-gray-500">Avg. Confidence</p>
+                        <h3 id="avg-confidence" class="text-2xl font-bold text-gray-800">0%</h3>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Controls and Filters -->
+        <div class="bg-white rounded-xl shadow mb-6 p-6">
+            <div class="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-6">
+                <h2 class="text-xl font-semibold text-gray-800 mb-4 lg:mb-0">Documents List</h2>
+                <div class="flex flex-col sm:flex-row space-y-3 sm:space-y-0 sm:space-x-4">
+                    <div class="flex items-center space-x-4">
+                        <select id="type-filter" class="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500">
+                            <option value="">All Types</option>
+                            <option value="Ordinance">Ordinance</option>
+                            <option value="Resolution">Resolution</option>
+                            <option value="Report">Report</option>
+                            <option value="Minutes">Minutes</option>
+                            <option value="Agenda">Agenda</option>
+                        </select>
+                        
+                        <select id="status-filter" class="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500">
+                            <option value="">All Status</option>
+                            <option value="completed">Completed</option>
+                            <option value="pending">Pending</option>
+                            <option value="draft">Draft</option>
+                        </select>
+                    </div>
+                    <button id="refresh-btn" class="px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition flex items-center justify-center">
+                        <i class="fas fa-sync-alt mr-2"></i> Refresh Data
+                    </button>
+                </div>
+            </div>
+            
+            <!-- Search Bar -->
+            <div class="mb-4">
+                <div class="relative">
+                    <input type="text" id="search-input" placeholder="Search documents by title, committee, or topics..." 
+                           class="w-full border border-gray-300 rounded-lg pl-10 pr-4 py-3 focus:outline-none focus:ring-2 focus:ring-primary-500">
+                    <i class="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400"></i>
+                </div>
+            </div>
+        </div>
+
+        <!-- Documents Grid -->
+        <div id="documents-container" class="space-y-6 mb-10">
+            <!-- Documents will be loaded here -->
+            <div id="no-documents" class="bg-white rounded-xl shadow p-12 text-center">
+                <div class="text-gray-400">
+                    <i class="fas fa-file-import text-4xl mb-4"></i>
+                    <p class="text-lg">No documents found</p>
+                    <p class="text-sm mt-2">Click "Refresh Data" to load documents</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Document Detail Modal -->
+        <div id="document-modal" class="fixed inset-0 bg-black bg-opacity-50 flex items-start justify-center p-4 hidden z-50 overflow-y-auto">
+            <div class="bg-white rounded-xl shadow-lg w-full max-w-6xl my-8 flex flex-col max-h-[90vh]">
+                <div class="p-6 border-b border-gray-200 flex justify-between items-center sticky top-0 bg-white z-10">
+                    <h3 id="modal-title" class="text-xl font-semibold text-gray-800">Document Details</h3>
+                    <button id="close-modal-btn" class="text-gray-400 hover:text-gray-600">
+                        <i class="fas fa-times text-2xl"></i>
+                    </button>
+                </div>
+                <div class="p-6 overflow-auto" id="modal-content">
+                    <!-- Content loaded dynamically -->
+                </div>
+                <div class="p-6 border-t border-gray-200 bg-gray-50 flex justify-between items-center">
+                    <div class="text-sm text-gray-500">
+                        <i class="fas fa-info-circle mr-2"></i>
+                        Document details loaded from API
+                    </div>
+                    <button id="download-btn" class="px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition flex items-center">
+                        <i class="fas fa-download mr-2"></i> Download
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- API Status Footer -->
+        <div class="mt-10 pt-6 border-t border-gray-200">
+            <div class="flex flex-col md:flex-row justify-between items-center text-sm text-gray-500">
+                <div class="mb-4 md:mb-0">
+                    <p>API Status: <span id="api-status" class="font-medium">Not Connected</span></p>
+                    <p>Last Updated: <span id="last-updated" class="font-medium">Never</span></p>
+                </div>
+                <div class="flex items-center">
+                    <div id="status-indicator" class="w-3 h-3 rounded-full bg-gray-400 mr-2"></div>
+                    <span id="status-text">Disconnected from API</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // API Configuration
+        const API_URL = 'http://localhost:8000/api/documents';
+        const BASE_URL = 'http://localhost:8000';
+        
+        // DOM Elements
+        const documentsContainer = document.getElementById('documents-container');
+        const noDocuments = document.getElementById('no-documents');
+        const refreshBtn = document.getElementById('refresh-btn');
+        const typeFilter = document.getElementById('type-filter');
+        const statusFilter = document.getElementById('status-filter');
+        const searchInput = document.getElementById('search-input');
+        const documentModal = document.getElementById('document-modal');
+        const closeModalBtn = document.getElementById('close-modal-btn');
+        const modalContent = document.getElementById('modal-content');
+        const modalTitle = document.getElementById('modal-title');
+        const downloadBtn = document.getElementById('download-btn');
+        
+        // Stats elements
+        const totalDocumentsEl = document.getElementById('total-documents');
+        const aiProcessedEl = document.getElementById('ai-processed');
+        const ordinanceCountEl = document.getElementById('ordinance-count');
+        const avgConfidenceEl = document.getElementById('avg-confidence');
+        
+        // API status elements
+        const apiStatusEl = document.getElementById('api-status');
+        const lastUpdatedEl = document.getElementById('last-updated');
+        const statusIndicator = document.getElementById('status-indicator');
+        const statusText = document.getElementById('status-text');
+        
+        let documentsData = [];
+        let currentFilterType = '';
+        let currentFilterStatus = '';
+        let currentSearch = '';
+        let currentDocument = null;
+        
+        // Get file icon based on file type
+        function getFileIcon(fileType) {
+            const icons = {
+                'pdf': 'fa-file-pdf',
+                'docx': 'fa-file-word',
+                'doc': 'fa-file-word',
+                'xlsx': 'fa-file-excel',
+                'xls': 'fa-file-excel',
+                'pptx': 'fa-file-powerpoint',
+                'ppt': 'fa-file-powerpoint',
+                'txt': 'fa-file-alt',
+                'jpg': 'fa-file-image',
+                'jpeg': 'fa-file-image',
+                'png': 'fa-file-image',
+                'default': 'fa-file'
+            };
+            
+            return icons[fileType?.toLowerCase()] || icons.default;
+        }
+        
+        // Get file type color
+        function getFileColor(fileType) {
+            const colors = {
+                'pdf': 'text-red-600 bg-red-100',
+                'docx': 'text-blue-600 bg-blue-100',
+                'doc': 'text-blue-600 bg-blue-100',
+                'xlsx': 'text-green-600 bg-green-100',
+                'xls': 'text-green-600 bg-green-100',
+                'pptx': 'text-orange-600 bg-orange-100',
+                'ppt': 'text-orange-600 bg-orange-100',
+                'default': 'text-gray-600 bg-gray-100'
+            };
+            
+            return colors[fileType?.toLowerCase()] || colors.default;
+        }
+        
+        // Format file size
+        function formatFileSize(bytes) {
+            if (bytes === 0) return '0 Bytes';
+            const k = 1024;
+            const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+        }
+        
+        // Format date
+        function formatDate(dateString) {
+            if (!dateString) return 'Not specified';
+            const date = new Date(dateString);
+            return date.toLocaleDateString('en-US', {
+                weekday: 'long',
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric'
+            });
+        }
+        
+        // Get status display
+        function getStatusDisplay(status) {
+            const statuses = {
+                'completed': { text: 'Completed', color: 'text-green-600 bg-green-100', dot: 'status-completed' },
+                'pending': { text: 'Pending', color: 'text-amber-600 bg-amber-100', dot: 'status-pending' },
+                'draft': { text: 'Draft', color: 'text-gray-600 bg-gray-100', dot: 'status-draft' }
+            };
+            
+            return statuses[status] || { text: 'Unknown', color: 'text-gray-600 bg-gray-100', dot: 'status-draft' };
+        }
+        
+        // Calculate stats from data
+        function calculateStats(data) {
+            const total = data.length;
+            const aiProcessed = data.filter(d => d.ai_detected_type).length;
+            const ordinances = data.filter(d => d.type === 'Ordinance' || d.ai_detected_type === 'Ordinance').length;
+            
+            // Calculate average confidence
+            const confidences = data.filter(d => d.confidence).map(d => d.confidence);
+            const avgConfidence = confidences.length > 0 
+                ? Math.round(confidences.reduce((a, b) => a + b, 0) / confidences.length)
+                : 0;
+            
+            return {
+                total,
+                aiProcessed,
+                ordinances,
+                avgConfidence
+            };
+        }
+        
+        // Update stats display
+        function updateStats(data) {
+            const stats = calculateStats(data);
+            totalDocumentsEl.textContent = stats.total;
+            aiProcessedEl.textContent = stats.aiProcessed;
+            ordinanceCountEl.textContent = stats.ordinances;
+            avgConfidenceEl.textContent = stats.avgConfidence + '%';
+        }
+        
+        // Update API status display
+        function updateApiStatus(connected, timestamp) {
+            if (connected) {
+                apiStatusEl.textContent = 'Connected';
+                apiStatusEl.className = 'font-medium text-green-600';
+                statusIndicator.className = 'w-3 h-3 rounded-full bg-green-500 mr-2';
+                statusText.textContent = 'Connected to API';
+                statusText.className = 'text-green-600';
+                
+                if (timestamp) {
+                    const time = new Date(timestamp);
+                    lastUpdatedEl.textContent = time.toLocaleTimeString();
+                }
+            } else {
+                apiStatusEl.textContent = 'Not Connected';
+                apiStatusEl.className = 'font-medium text-red-600';
+                statusIndicator.className = 'w-3 h-3 rounded-full bg-red-500 mr-2';
+                statusText.textContent = 'Disconnected from API';
+                statusText.className = 'text-red-600';
+            }
+        }
+        
+        // Create document card HTML
+        function createDocumentCard(document) {
+            const card = document.createElement('div');
+            card.className = 'document-card bg-white rounded-xl shadow overflow-hidden';
+            card.dataset.id = document.id;
+            card.dataset.type = document.type || document.ai_detected_type || '';
+            card.dataset.status = document.status || '';
+            card.dataset.searchText = `${document.title} ${document.committee} ${document.topics?.join(' ')}`.toLowerCase();
+            
+            const fileIcon = getFileIcon(document.file_type);
+            const fileColor = getFileColor(document.file_type);
+            const statusDisplay = getStatusDisplay(document.status);
+            const confidenceColor = document.confidence >= 80 ? 'bg-green-500' : document.confidence >= 60 ? 'bg-yellow-500' : 'bg-red-500';
+            
+            card.innerHTML = `
+                <div class="p-6">
+                    <div class="flex justify-between items-start mb-4">
+                        <div class="flex items-start space-x-4">
+                            <div class="p-3 rounded-lg ${fileColor}">
+                                <i class="${fileIcon} file-icon"></i>
+                            </div>
+                            <div>
+                                <h3 class="text-lg font-bold text-gray-800 mb-1">${document.title}</h3>
+                                <p class="text-sm text-gray-500">${document.original_filename}</p>
+                            </div>
+                        </div>
+                        <div class="flex flex-col items-end">
+                            <span class="px-3 py-1 text-xs font-medium rounded-full ${statusDisplay.color} mb-2">
+                                <span class="status-dot ${statusDisplay.dot}"></span>
+                                ${statusDisplay.text}
+                            </span>
+                            ${document.ai_detected_type ? `
+                                <span class="px-3 py-1 text-xs font-medium bg-purple-100 text-purple-800 rounded-full">
+                                    <i class="fas fa-robot mr-1"></i>${document.ai_detected_type}
+                                </span>
+                            ` : ''}
+                        </div>
+                    </div>
+                    
+                    <div class="mb-4">
+                        <p class="text-sm text-gray-600 line-clamp-2">${document.summary || 'No summary available'}</p>
+                    </div>
+                    
+                    <div class="grid grid-cols-2 gap-4 mb-4">
+                        <div>
+                            <p class="text-xs font-medium text-gray-500 mb-1">Committee</p>
+                            <p class="text-sm text-gray-800">${document.committee || 'Not specified'}</p>
+                        </div>
+                        <div>
+                            <p class="text-xs font-medium text-gray-500 mb-1">Meeting Date</p>
+                            <p class="text-sm text-gray-800">${document.meeting_date ? formatDate(document.meeting_date) : 'Not specified'}</p>
+                        </div>
+                    </div>
+                    
+                    <!-- Confidence Bar -->
+                    ${document.confidence ? `
+                        <div class="mb-4">
+                            <div class="flex justify-between items-center mb-1">
+                                <span class="text-xs font-medium text-gray-500">AI Confidence</span>
+                                <span class="text-xs font-bold ${document.confidence >= 80 ? 'text-green-600' : document.confidence >= 60 ? 'text-yellow-600' : 'text-red-600'}">
+                                    ${document.confidence}%
+                                </span>
+                            </div>
+                            <div class="confidence-bar bg-gray-200">
+                                <div class="confidence-fill ${confidenceColor}" style="width: ${document.confidence}%"></div>
+                            </div>
+                        </div>
+                    ` : ''}
+                    
+                    <!-- Topics -->
+                    ${document.topics && document.topics.length > 0 ? `
+                        <div class="mb-6">
+                            <p class="text-xs font-medium text-gray-500 mb-2">Topics</p>
+                            <div class="flex flex-wrap gap-2">
+                                ${document.topics.slice(0, 3).map(topic => `
+                                    <span class="topic-tag px-3 py-1 bg-blue-100 text-blue-800 text-xs rounded-full">
+                                        ${topic}
+                                    </span>
+                                `).join('')}
+                                ${document.topics.length > 3 ? `
+                                    <span class="topic-tag px-3 py-1 bg-gray-100 text-gray-600 text-xs rounded-full">
+                                        +${document.topics.length - 3} more
+                                    </span>
+                                ` : ''}
+                            </div>
+                        </div>
+                    ` : ''}
+                    
+                    <div class="pt-4 border-t border-gray-100 flex justify-between items-center">
+                        <div class="text-sm text-gray-500">
+                            <i class="fas fa-hdd mr-1"></i> ${formatFileSize(document.file_size)}
+                        </div>
+                        <div class="flex space-x-2">
+                            <button class="view-details-btn px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition text-sm flex items-center">
+                                <i class="fas fa-eye mr-2"></i> View Details
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `;
+            
+            // Add click event to view details button
+            const viewBtn = card.querySelector('.view-details-btn');
+            viewBtn.addEventListener('click', () => showDocumentDetails(document));
+            
+            return card;
+        }
+        
+        // Show document details in modal
+        function showDocumentDetails(doc) {
+            currentDocument = doc;
+            modalTitle.textContent = doc.title;
+            
+            const statusDisplay = getStatusDisplay(doc.status);
+            const fileIcon = getFileIcon(doc.file_type);
+            const fileColor = getFileColor(doc.file_type);
+            const confidenceColor = doc.confidence >= 80 ? 'bg-green-500' : doc.confidence >= 60 ? 'bg-yellow-500' : 'bg-red-500';
+            
+            modalContent.innerHTML = `
+                <div class="space-y-8">
+                    <!-- Header Section -->
+                    <div class="bg-gray-50 rounded-xl p-6">
+                        <div class="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-6">
+                            <div class="flex items-start space-x-4 mb-4 lg:mb-0">
+                                <div class="p-4 rounded-lg ${fileColor}">
+                                    <i class="${fileIcon} text-3xl"></i>
+                                </div>
+                                <div>
+                                    <h2 class="text-2xl font-bold text-gray-800 mb-2">${doc.title}</h2>
+                                    <p class="text-gray-600">${doc.original_filename}</p>
+                                </div>
+                            </div>
+                            <div class="flex flex-col items-end space-y-2">
+                                <span class="px-4 py-2 text-sm font-medium rounded-full ${statusDisplay.color}">
+                                    <span class="status-dot ${statusDisplay.dot}"></span>
+                                    ${statusDisplay.text}
+                                </span>
+                                ${doc.ai_detected_type ? `
+                                    <span class="px-4 py-2 text-sm font-medium bg-purple-100 text-purple-800 rounded-full">
+                                        <i class="fas fa-robot mr-2"></i>AI Detected: ${doc.ai_detected_type}
+                                    </span>
+                                ` : ''}
+                            </div>
+                        </div>
+                        
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                            <div class="space-y-3">
+                                <div>
+                                    <p class="text-sm font-medium text-gray-500">Committee</p>
+                                    <p class="text-lg font-semibold text-gray-800">${doc.committee || 'Not specified'}</p>
+                                </div>
+                                <div>
+                                    <p class="text-sm font-medium text-gray-500">File Type</p>
+                                    <p class="text-gray-800">${doc.file_type?.toUpperCase() || 'Unknown'} • ${formatFileSize(doc.file_size)}</p>
+                                </div>
+                            </div>
+                            
+                            <div class="space-y-3">
+                                <div>
+                                    <p class="text-sm font-medium text-gray-500">Meeting Date</p>
+                                    <p class="text-gray-800">${doc.meeting_date ? formatDate(doc.meeting_date) : 'Not specified'}</p>
+                                </div>
+                                <div>
+                                    <p class="text-sm font-medium text-gray-500">Document Type</p>
+                                    <p class="text-gray-800">${doc.type || doc.ai_detected_type || 'Not specified'}</p>
+                                </div>
+                            </div>
+                            
+                            <div class="space-y-3">
+                                <div>
+                                    <p class="text-sm font-medium text-gray-500">Created</p>
+                                    <p class="text-gray-800">${doc.created_at ? formatDate(doc.created_at) : 'Not specified'}</p>
+                                </div>
+                                ${doc.confidence ? `
+                                    <div>
+                                        <div class="flex justify-between items-center mb-1">
+                                            <p class="text-sm font-medium text-gray-500">AI Confidence</p>
+                                            <span class="text-sm font-bold ${doc.confidence >= 80 ? 'text-green-600' : doc.confidence >= 60 ? 'text-yellow-600' : 'text-red-600'}">
+                                                ${doc.confidence}%
+                                            </span>
+                                        </div>
+                                        <div class="confidence-bar bg-gray-200">
+                                            <div class="confidence-fill ${confidenceColor}" style="width: ${doc.confidence}%"></div>
+                                        </div>
+                                    </div>
+                                ` : ''}
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- AI Summary Section -->
+                    ${doc.summary ? `
+                        <div>
+                            <h3 class="text-lg font-semibold text-gray-800 mb-4 flex items-center">
+                                <i class="fas fa-robot text-primary-600 mr-3"></i>
+                                AI-Generated Summary
+                            </h3>
+                            <div class="bg-blue-50 border border-blue-100 rounded-xl p-6">
+                                <p class="text-gray-700 leading-relaxed">${doc.summary}</p>
+                            </div>
+                        </div>
+                    ` : ''}
+                    
+                    <!-- Key Points & Recommendations -->
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                        <!-- Key Points -->
+                        ${doc.key_points && doc.key_points.length > 0 ? `
+                            <div>
+                                <h3 class="text-lg font-semibold text-gray-800 mb-4 flex items-center">
+                                    <i class="fas fa-key text-green-600 mr-3"></i>
+                                    Key Points
+                                </h3>
+                                <div class="space-y-3">
+                                    ${doc.key_points.map(point => `
+                                        <div class="flex items-start bg-white border border-gray-200 rounded-lg p-4">
+                                            <i class="fas fa-check-circle text-green-500 mt-1 mr-3"></i>
+                                            <span class="text-gray-700">${point}</span>
+                                        </div>
+                                    `).join('')}
+                                </div>
+                            </div>
+                        ` : ''}
+                        
+                        <!-- Recommendations -->
+                        ${doc.recommendations && doc.recommendations.length > 0 ? `
+                            <div>
+                                <h3 class="text-lg font-semibold text-gray-800 mb-4 flex items-center">
+                                    <i class="fas fa-lightbulb text-amber-600 mr-3"></i>
+                                    Recommendations
+                                </h3>
+                                <div class="space-y-3">
+                                    ${doc.recommendations.map(rec => `
+                                        <div class="flex items-start bg-white border border-gray-200 rounded-lg p-4">
+                                            <i class="fas fa-arrow-right text-primary-500 mt-1 mr-3"></i>
+                                            <span class="text-gray-700">${rec}</span>
+                                        </div>
+                                    `).join('')}
+                                </div>
+                            </div>
+                        ` : ''}
+                    </div>
+                    
+                    <!-- Topics Section -->
+                    ${doc.topics && doc.topics.length > 0 ? `
+                        <div>
+                            <h3 class="text-lg font-semibold text-gray-800 mb-4">Related Topics</h3>
+                            <div class="flex flex-wrap gap-3">
+                                ${doc.topics.map(topic => `
+                                    <span class="topic-tag px-4 py-2 bg-gradient-to-r from-primary-500 to-secondary-500 text-white text-sm font-medium rounded-full shadow-sm">
+                                        ${topic}
+                                    </span>
+                                `).join('')}
+                            </div>
+                        </div>
+                    ` : ''}
+                    
+                    <!-- Raw AI Response -->
+                    ${doc.raw_ai_response ? `
+                        <div>
+                            <h3 class="text-lg font-semibold text-gray-800 mb-4 flex items-center">
+                                <i class="fas fa-code text-gray-600 mr-3"></i>
+                                Raw AI Response
+                            </h3>
+                            <div class="bg-gray-900 text-gray-100 rounded-xl p-4 overflow-x-auto">
+                                <pre class="text-sm">${JSON.stringify(JSON.parse(doc.raw_ai_response), null, 2)}</pre>
+                            </div>
+                        </div>
+                    ` : ''}
+                </div>
+            `;
+            
+            // Set up download button
+            if (doc.file_path) {
+                downloadBtn.onclick = () => {
+                    window.open(`${BASE_URL}/storage/${doc.file_path}`, '_blank');
+                };
+                downloadBtn.classList.remove('hidden');
+            } else {
+                downloadBtn.classList.add('hidden');
+            }
+            
+            documentModal.classList.remove('hidden');
+        }
+        
+        // Filter documents based on current filters
+        function filterDocuments() {
+            let filtered = [...documentsData];
+            
+            // Apply type filter
+            if (currentFilterType) {
+                filtered = filtered.filter(doc => 
+                    doc.type === currentFilterType || doc.ai_detected_type === currentFilterType
+                );
+            }
+            
+            // Apply status filter
+            if (currentFilterStatus) {
+                filtered = filtered.filter(doc => doc.status === currentFilterStatus);
+            }
+            
+            // Apply search filter
+            if (currentSearch) {
+                const searchLower = currentSearch.toLowerCase();
+                filtered = filtered.filter(doc => 
+                    doc.title.toLowerCase().includes(searchLower) ||
+                    doc.committee?.toLowerCase().includes(searchLower) ||
+                    doc.topics?.some(topic => topic.toLowerCase().includes(searchLower))
+                );
+            }
+            
+            return filtered;
+        }
+        
+        // Render documents
+        function renderDocuments() {
+            const filteredDocuments = filterDocuments();
+            
+            if (filteredDocuments.length === 0) {
+                noDocuments.classList.remove('hidden');
+                documentsContainer.innerHTML = '';
+                documentsContainer.appendChild(noDocuments);
+                return;
+            }
+            
+            noDocuments.classList.add('hidden');
+            documentsContainer.innerHTML = '';
+            
+            filteredDocuments.forEach(doc => {
+                const card = createDocumentCard(doc);
+                documentsContainer.appendChild(card);
+            });
+        }
+        
+        // Fetch data from API
+        async function fetchData() {
+            try {
+                updateApiStatus(false);
+                
+                const response = await fetch(API_URL);
+                
+                if (!response.ok) {
+                    throw new Error(`API responded with status: ${response.status}`);
+                }
+                
+                const data = await response.json();
+                
+                if (data.success && data.documents) {
+                    documentsData = data.documents;
+                    updateStats(documentsData);
+                    renderDocuments();
+                    updateApiStatus(true, new Date());
+                    showNotification(`Loaded ${documentsData.length} documents`, 'success');
+                } else {
+                    throw new Error('Invalid API response format');
+                }
+                
+            } catch (error) {
+                console.error('Error fetching data:', error);
+                showNotification(`Failed to load data: ${error.message}`, 'error');
+                updateApiStatus(false);
+                documentsData = [];
+                renderDocuments();
+            }
+        }
+        
+        // Show notification
+        function showNotification(message, type = 'info') {
+            // Remove existing notifications
+            const existingNotification = document.querySelector('.notification');
+            if (existingNotification) {
+                existingNotification.remove();
+            }
+            
+            // Create notification
+            const notification = document.createElement('div');
+            notification.className = `notification fixed top-4 right-4 px-6 py-3 rounded-lg shadow-lg text-white z-50 transform transition-all duration-300 ${
+                type === 'success' ? 'bg-green-600' : 
+                type === 'error' ? 'bg-red-600' : 
+                'bg-blue-600'
+            }`;
+            notification.innerHTML = `
+                <div class="flex items-center">
+                    <i class="fas ${
+                        type === 'success' ? 'fa-check-circle' : 
+                        type === 'error' ? 'fa-exclamation-circle' : 
+                        'fa-info-circle'
+                    } mr-3"></i>
+                    <span>${message}</span>
+                </div>
+            `;
+            
+            document.body.appendChild(notification);
+            
+            // Auto-remove after 5 seconds
+            setTimeout(() => {
+                notification.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => notification.remove(), 300);
+            }, 5000);
+        }
+        
+        // Event Listeners
+        refreshBtn.addEventListener('click', fetchData);
+        
+        typeFilter.addEventListener('change', (e) => {
+            currentFilterType = e.target.value;
+            renderDocuments();
+        });
+        
+        statusFilter.addEventListener('change', (e) => {
+            currentFilterStatus = e.target.value;
+            renderDocuments();
+        });
+        
+        searchInput.addEventListener('input', (e) => {
+            currentSearch = e.target.value;
+            renderDocuments();
+        });
+        
+        closeModalBtn.addEventListener('click', () => {
+            documentModal.classList.add('hidden');
+        });
+        
+        // Close modal when clicking outside
+        documentModal.addEventListener('click', (e) => {
+            if (e.target === documentModal) {
+                documentModal.classList.add('hidden');
+            }
+        });
+        
+        // Close modal with Escape key
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && !documentModal.classList.contains('hidden')) {
+                documentModal.classList.add('hidden');
+            }
+        });
+        
+        // Initialize
+        document.addEventListener('DOMContentLoaded', () => {
+            fetchData();
+        });
+    </script>
+</body>
+</html>

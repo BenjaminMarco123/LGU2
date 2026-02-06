@@ -1,0 +1,721 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Council Members Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: {
+                            50: '#eff6ff',
+                            100: '#dbeafe',
+                            500: '#3b82f6',
+                            600: '#2563eb',
+                            700: '#1d4ed8',
+                        },
+                        secondary: {
+                            500: '#8b5cf6',
+                            600: '#7c3aed',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        .member-card {
+            transition: all 0.3s ease;
+        }
+        .member-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+        }
+        .avatar-placeholder {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        .filter-btn.active {
+            background-color: #3b82f6;
+            color: white;
+        }
+        .status-active {
+            background-color: #10b981;
+            animation: pulse 2s infinite;
+        }
+        .status-inactive {
+            background-color: #ef4444;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <div class="container mx-auto px-4 py-8">
+        <!-- Header -->
+        <header class="mb-10">
+            <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-6">
+                <div>
+                    <h1 class="text-3xl font-bold text-gray-800">Council Members Directory</h1>
+                    <p class="text-gray-600 mt-2">Manage and view council member information</p>
+                </div>
+                <div class="mt-4 md:mt-0 text-sm text-gray-500 bg-gray-100 px-4 py-2 rounded-lg">
+                    <i class="fas fa-code mr-2"></i>
+                    API: <code>/api/council-members</code>
+                </div>
+            </div>
+        </header>
+
+        <!-- Stats Cards -->
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-10">
+            <div class="bg-white rounded-xl shadow p-6">
+                <div class="flex items-center">
+                    <div class="p-3 rounded-lg bg-blue-100 text-blue-600 mr-4">
+                        <i class="fas fa-users text-xl"></i>
+                    </div>
+                    <div>
+                        <p class="text-sm text-gray-500">Total Members</p>
+                        <h3 id="total-members" class="text-2xl font-bold text-gray-800">0</h3>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="bg-white rounded-xl shadow p-6">
+                <div class="flex items-center">
+                    <div class="p-3 rounded-lg bg-green-100 text-green-600 mr-4">
+                        <i class="fas fa-user-check text-xl"></i>
+                    </div>
+                    <div>
+                        <p class="text-sm text-gray-500">Active Members</p>
+                        <h3 id="active-members" class="text-2xl font-bold text-gray-800">0</h3>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="bg-white rounded-xl shadow p-6">
+                <div class="flex items-center">
+                    <div class="p-3 rounded-lg bg-purple-100 text-purple-600 mr-4">
+                        <i class="fas fa-map-marker-alt text-xl"></i>
+                    </div>
+                    <div>
+                        <p class="text-sm text-gray-500">Districts</p>
+                        <h3 id="total-districts" class="text-2xl font-bold text-gray-800">0</h3>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="bg-white rounded-xl shadow p-6">
+                <div class="flex items-center">
+                    <div class="p-3 rounded-lg bg-amber-100 text-amber-600 mr-4">
+                        <i class="fas fa-user-tie text-xl"></i>
+                    </div>
+                    <div>
+                        <p class="text-sm text-gray-500">Leadership</p>
+                        <h3 id="leadership-count" class="text-2xl font-bold text-gray-800">0</h3>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Controls and Filters -->
+        <div class="bg-white rounded-xl shadow mb-6 p-6">
+            <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-6">
+                <h2 class="text-xl font-semibold text-gray-800 mb-4 md:mb-0">Council Members</h2>
+                <div class="flex flex-col sm:flex-row space-y-3 sm:space-y-0 sm:space-x-4">
+                    <div class="flex items-center space-x-4">
+                        <label class="text-sm text-gray-600">Filter by District:</label>
+                        <select id="district-filter" class="border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500">
+                            <option value="">All Districts</option>
+                        </select>
+                    </div>
+                    <button id="refresh-btn" class="px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition flex items-center justify-center">
+                        <i class="fas fa-sync-alt mr-2"></i> Refresh Data
+                    </button>
+                </div>
+            </div>
+            
+            <!-- Status Filter -->
+            <div class="flex space-x-4 mb-4">
+                <button class="filter-btn active px-4 py-2 rounded-lg text-sm font-medium bg-primary-600 text-white" data-filter="all">
+                    All Members
+                </button>
+                <button class="filter-btn px-4 py-2 rounded-lg text-sm font-medium bg-gray-200 text-gray-700 hover:bg-gray-300" data-filter="active">
+                    Active Only
+                </button>
+                <button class="filter-btn px-4 py-2 rounded-lg text-sm font-medium bg-gray-200 text-gray-700 hover:bg-gray-300" data-filter="leadership">
+                    Leadership
+                </button>
+            </div>
+        </div>
+
+        <!-- Members Grid -->
+        <div id="members-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-10">
+            <!-- Members will be loaded here -->
+            <div id="no-members" class="col-span-full text-center py-12">
+                <div class="text-gray-400">
+                    <i class="fas fa-users text-4xl mb-4"></i>
+                    <p class="text-lg">No council members found</p>
+                    <p class="text-sm mt-2">Click "Refresh Data" to load members</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Member Detail Modal -->
+        <div id="member-modal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 hidden z-50">
+            <div class="bg-white rounded-xl shadow-lg w-full max-w-4xl max-h-[90vh] overflow-hidden flex flex-col">
+                <div class="p-6 border-b border-gray-200 flex justify-between items-center">
+                    <h3 class="text-xl font-semibold text-gray-800">Member Details</h3>
+                    <button id="close-modal-btn" class="text-gray-400 hover:text-gray-600">
+                        <i class="fas fa-times text-2xl"></i>
+                    </button>
+                </div>
+                <div class="p-6 overflow-auto" id="modal-content">
+                    <!-- Content loaded dynamically -->
+                </div>
+            </div>
+        </div>
+
+        <!-- API Status Footer -->
+        <div class="mt-10 pt-6 border-t border-gray-200">
+            <div class="flex flex-col md:flex-row justify-between items-center text-sm text-gray-500">
+                <div class="mb-4 md:mb-0">
+                    <p>API Status: <span id="api-status" class="font-medium">Not Connected</span></p>
+                    <p>Last Updated: <span id="last-updated" class="font-medium">Never</span></p>
+                </div>
+                <div class="flex items-center">
+                    <div id="status-indicator" class="w-3 h-3 rounded-full bg-gray-400 mr-2"></div>
+                    <span id="status-text">Disconnected from API</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // API Configuration
+        const API_URL = 'http://localhost:8000/api/council-members';
+        
+        // DOM Elements
+        const membersGrid = document.getElementById('members-grid');
+        const noMembers = document.getElementById('no-members');
+        const refreshBtn = document.getElementById('refresh-btn');
+        const districtFilter = document.getElementById('district-filter');
+        const filterButtons = document.querySelectorAll('.filter-btn');
+        const memberModal = document.getElementById('member-modal');
+        const closeModalBtn = document.getElementById('close-modal-btn');
+        const modalContent = document.getElementById('modal-content');
+        
+        // Stats elements
+        const totalMembersEl = document.getElementById('total-members');
+        const activeMembersEl = document.getElementById('active-members');
+        const totalDistrictsEl = document.getElementById('total-districts');
+        const leadershipCountEl = document.getElementById('leadership-count');
+        
+        // API status elements
+        const apiStatusEl = document.getElementById('api-status');
+        const lastUpdatedEl = document.getElementById('last-updated');
+        const statusIndicator = document.getElementById('status-indicator');
+        const statusText = document.getElementById('status-text');
+        
+        let membersData = [];
+        let currentFilter = 'all';
+        let currentDistrict = '';
+        
+        // Format date for display
+        function formatDate(dateString) {
+            if (!dateString) return 'Not specified';
+            const date = new Date(dateString);
+            return date.toLocaleDateString('en-US', {
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric'
+            });
+        }
+        
+        // Calculate stats from data
+        function calculateStats(data) {
+            const total = data.length;
+            const active = data.filter(m => m.is_active).length;
+            const leadership = data.filter(m => m.leadership_position && m.leadership_position !== '').length;
+            
+            // Get unique districts
+            const districts = new Set(data.map(m => m.district).filter(d => d));
+            
+            return {
+                total,
+                active,
+                leadership,
+                districts: districts.size
+            };
+        }
+        
+        // Update stats display
+        function updateStats(data) {
+            const stats = calculateStats(data);
+            totalMembersEl.textContent = stats.total;
+            activeMembersEl.textContent = stats.active;
+            leadershipCountEl.textContent = stats.leadership;
+            totalDistrictsEl.textContent = stats.districts;
+        }
+        
+        // Update API status display
+        function updateApiStatus(connected, timestamp) {
+            if (connected) {
+                apiStatusEl.textContent = 'Connected';
+                apiStatusEl.className = 'font-medium text-green-600';
+                statusIndicator.className = 'w-3 h-3 rounded-full bg-green-500 mr-2';
+                statusText.textContent = 'Connected to API';
+                statusText.className = 'text-green-600';
+                
+                if (timestamp) {
+                    const time = new Date(timestamp);
+                    lastUpdatedEl.textContent = time.toLocaleTimeString();
+                }
+            } else {
+                apiStatusEl.textContent = 'Not Connected';
+                apiStatusEl.className = 'font-medium text-red-600';
+                statusIndicator.className = 'w-3 h-3 rounded-full bg-red-500 mr-2';
+                statusText.textContent = 'Disconnected from API';
+                statusText.className = 'text-red-600';
+            }
+        }
+        
+        // Create member card HTML
+        function createMemberCard(member) {
+            const card = document.createElement('div');
+            card.className = 'member-card bg-white rounded-xl shadow overflow-hidden';
+            card.dataset.id = member.id;
+            card.dataset.district = member.district || '';
+            card.dataset.active = member.is_active;
+            card.dataset.leadership = member.leadership_position && member.leadership_position !== '';
+            
+            const statusColor = member.is_active ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800';
+            const statusText = member.is_active ? 'Active' : 'Inactive';
+            const statusDot = member.is_active ? 'status-active' : 'status-inactive';
+            
+            card.innerHTML = `
+                <div class="relative">
+                    <div class="h-48 ${member.photo_url ? '' : 'avatar-placeholder'} overflow-hidden">
+                        ${member.photo_url ? 
+                            `<img src="${member.photo_url}" alt="${member.name}" class="w-full h-full object-cover">` :
+                            `<div class="w-full h-full flex items-center justify-center text-white text-6xl font-bold">
+                                ${member.name.charAt(0)}
+                            </div>`
+                        }
+                    </div>
+                    <div class="absolute top-4 right-4">
+                        <span class="px-3 py-1 text-xs font-medium rounded-full ${statusColor}">
+                            <span class="w-2 h-2 rounded-full inline-block mr-1 ${statusDot}"></span>
+                            ${statusText}
+                        </span>
+                    </div>
+                </div>
+                <div class="p-6">
+                    <div class="flex justify-between items-start mb-4">
+                        <div>
+                            <h3 class="text-lg font-bold text-gray-800">${member.name}</h3>
+                            <p class="text-sm text-gray-500">${member.member_id || 'No ID'}</p>
+                        </div>
+                        ${member.leadership_position ? 
+                            `<span class="px-3 py-1 text-xs font-medium bg-yellow-100 text-yellow-800 rounded-full">
+                                <i class="fas fa-crown mr-1"></i>${member.leadership_position}
+                            </span>` : ''
+                        }
+                    </div>
+                    
+                    <div class="space-y-3">
+                        <div class="flex items-start">
+                            <i class="fas fa-map-marker-alt text-gray-400 mt-1 mr-3 w-5"></i>
+                            <div>
+                                <p class="text-sm font-medium text-gray-700">District</p>
+                                <p class="text-gray-600">${member.district || 'Not specified'}</p>
+                            </div>
+                        </div>
+                        
+                        <div class="flex items-start">
+                            <i class="fas fa-briefcase text-gray-400 mt-1 mr-3 w-5"></i>
+                            <div>
+                                <p class="text-sm font-medium text-gray-700">Position</p>
+                                <p class="text-gray-600">${member.position || 'Not specified'}</p>
+                            </div>
+                        </div>
+                        
+                        <div class="flex items-start">
+                            <i class="fas fa-users text-gray-400 mt-1 mr-3 w-5"></i>
+                            <div>
+                                <p class="text-sm font-medium text-gray-700">Primary Committee</p>
+                                <p class="text-gray-600">${member.primary_committee || 'Not specified'}</p>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="mt-6 pt-6 border-t border-gray-100 flex justify-between">
+                        <button class="view-details-btn px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition text-sm flex items-center">
+                            <i class="fas fa-eye mr-2"></i> View Details
+                        </button>
+                        <div class="flex space-x-2">
+                            <a href="mailto:${member.email}" class="p-2 text-gray-400 hover:text-blue-600" title="Email">
+                                <i class="fas fa-envelope"></i>
+                            </a>
+                            <a href="tel:${member.phone}" class="p-2 text-gray-400 hover:text-green-600" title="Call">
+                                <i class="fas fa-phone"></i>
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            `;
+            
+            // Add click event to view details button
+            const viewBtn = card.querySelector('.view-details-btn');
+            viewBtn.addEventListener('click', () => showMemberDetails(member));
+            
+            return card;
+        }
+        
+        // Show member details in modal
+        function showMemberDetails(member) {
+            const committees = member.additional_committees || [];
+            const education = member.educational_attainment || [];
+            
+            modalContent.innerHTML = `
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                    <!-- Left Column - Photo and Basic Info -->
+                    <div class="lg:col-span-1">
+                        <div class="bg-gray-100 rounded-xl p-6 mb-6">
+                            <div class="h-64 ${member.photo_url ? '' : 'avatar-placeholder'} rounded-lg overflow-hidden mb-6">
+                                ${member.photo_url ? 
+                                    `<img src="${member.photo_url}" alt="${member.name}" class="w-full h-full object-cover">` :
+                                    `<div class="w-full h-full flex items-center justify-center text-white text-8xl font-bold">
+                                        ${member.name.charAt(0)}
+                                    </div>`
+                                }
+                            </div>
+                            
+                            <div class="space-y-4">
+                                <div>
+                                    <h4 class="text-lg font-bold text-gray-800 mb-2">Contact Information</h4>
+                                    <div class="space-y-3">
+                                        ${member.email ? `
+                                            <div class="flex items-center">
+                                                <i class="fas fa-envelope text-gray-400 mr-3 w-5"></i>
+                                                <a href="mailto:${member.email}" class="text-primary-600 hover:underline">${member.email}</a>
+                                            </div>
+                                        ` : ''}
+                                        
+                                        ${member.phone ? `
+                                            <div class="flex items-center">
+                                                <i class="fas fa-phone text-gray-400 mr-3 w-5"></i>
+                                                <a href="tel:${member.phone}" class="text-primary-600 hover:underline">${member.phone}</a>
+                                            </div>
+                                        ` : ''}
+                                        
+                                        ${member.office_address ? `
+                                            <div class="flex items-start">
+                                                <i class="fas fa-map-marker-alt text-gray-400 mt-1 mr-3 w-5"></i>
+                                                <span class="text-gray-700">${member.office_address}</span>
+                                            </div>
+                                        ` : ''}
+                                    </div>
+                                </div>
+                                
+                                ${member.is_current_term ? `
+                                    <div class="bg-green-50 border border-green-200 rounded-lg p-4">
+                                        <div class="flex items-center">
+                                            <i class="fas fa-check-circle text-green-600 mr-3"></i>
+                                            <div>
+                                                <p class="font-medium text-green-800">Current Term</p>
+                                                <p class="text-sm text-green-600">${formatDate(member.term_start)} - ${member.term_end ? formatDate(member.term_end) : 'Present'}</p>
+                                            </div>
+                                        </div>
+                                    </div>
+                                ` : ''}
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Right Column - Detailed Information -->
+                    <div class="lg:col-span-2">
+                        <div class="mb-8">
+                            <div class="flex flex-col sm:flex-row sm:items-center justify-between mb-6">
+                                <div>
+                                    <h2 class="text-2xl font-bold text-gray-800">${member.name}</h2>
+                                    <p class="text-gray-600">${member.full_position || member.position || ''}</p>
+                                </div>
+                                <div class="mt-2 sm:mt-0">
+                                    <span class="px-4 py-2 text-sm font-medium rounded-full ${member.is_active ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}">
+                                        <span class="w-2 h-2 rounded-full inline-block mr-1 ${member.is_active ? 'status-active' : 'status-inactive'}"></span>
+                                        ${member.is_active ? 'Active Member' : 'Inactive Member'}
+                                    </span>
+                                </div>
+                            </div>
+                            
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+                                <div class="bg-gray-50 rounded-lg p-5">
+                                    <h4 class="text-lg font-semibold text-gray-800 mb-4 flex items-center">
+                                        <i class="fas fa-id-card mr-3 text-primary-600"></i>
+                                        Member Information
+                                    </h4>
+                                    <div class="space-y-3">
+                                        <div>
+                                            <p class="text-sm font-medium text-gray-500">Member ID</p>
+                                            <p class="text-gray-800">${member.member_id || 'N/A'}</p>
+                                        </div>
+                                        <div>
+                                            <p class="text-sm font-medium text-gray-500">District</p>
+                                            <p class="text-gray-800">${member.district || 'Not specified'}</p>
+                                        </div>
+                                        ${member.leadership_position ? `
+                                            <div>
+                                                <p class="text-sm font-medium text-gray-500">Leadership Position</p>
+                                                <p class="text-gray-800"><i class="fas fa-crown text-yellow-500 mr-2"></i>${member.leadership_position}</p>
+                                            </div>
+                                        ` : ''}
+                                    </div>
+                                </div>
+                                
+                                <div class="bg-gray-50 rounded-lg p-5">
+                                    <h4 class="text-lg font-semibold text-gray-800 mb-4 flex items-center">
+                                        <i class="fas fa-users mr-3 text-primary-600"></i>
+                                        Committee Assignments
+                                    </h4>
+                                    <div class="space-y-3">
+                                        <div>
+                                            <p class="text-sm font-medium text-gray-500">Primary Committee</p>
+                                            <p class="text-gray-800">${member.primary_committee || 'Not assigned'}</p>
+                                        </div>
+                                        ${committees.length > 0 ? `
+                                            <div>
+                                                <p class="text-sm font-medium text-gray-500">Additional Committees</p>
+                                                <div class="flex flex-wrap gap-2 mt-2">
+                                                    ${committees.map(committee => `
+                                                        <span class="px-3 py-1 bg-blue-100 text-blue-800 text-sm rounded-full">
+                                                            ${committee}
+                                                        </span>
+                                                    `).join('')}
+                                                </div>
+                                            </div>
+                                        ` : ''}
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <!-- Education Section -->
+                            ${education.length > 0 ? `
+                                <div class="mb-8">
+                                    <h4 class="text-lg font-semibold text-gray-800 mb-4 flex items-center">
+                                        <i class="fas fa-graduation-cap mr-3 text-primary-600"></i>
+                                        Educational Attainment
+                                    </h4>
+                                    <div class="bg-gray-50 rounded-lg p-5">
+                                        <ul class="space-y-3">
+                                            ${education.map(item => `
+                                                <li class="flex items-start">
+                                                    <i class="fas fa-check text-green-500 mt-1 mr-3"></i>
+                                                    <span class="text-gray-700">${item}</span>
+                                                </li>
+                                            `).join('')}
+                                        </ul>
+                                    </div>
+                                </div>
+                            ` : ''}
+                            
+                            <!-- Professional Background -->
+                            ${member.professional_background ? `
+                                <div class="mb-8">
+                                    <h4 class="text-lg font-semibold text-gray-800 mb-4 flex items-center">
+                                        <i class="fas fa-briefcase mr-3 text-primary-600"></i>
+                                        Professional Background
+                                    </h4>
+                                    <div class="bg-gray-50 rounded-lg p-5">
+                                        <p class="text-gray-700 leading-relaxed">${member.professional_background}</p>
+                                    </div>
+                                </div>
+                            ` : ''}
+                        </div>
+                    </div>
+                </div>
+            `;
+            
+            memberModal.classList.remove('hidden');
+        }
+        
+        // Filter members based on current filter and district
+        function filterMembers() {
+            let filtered = [...membersData];
+            
+            // Apply district filter
+            if (currentDistrict) {
+                filtered = filtered.filter(member => member.district === currentDistrict);
+            }
+            
+            // Apply status filter
+            if (currentFilter === 'active') {
+                filtered = filtered.filter(member => member.is_active);
+            } else if (currentFilter === 'leadership') {
+                filtered = filtered.filter(member => member.leadership_position && member.leadership_position !== '');
+            }
+            
+            return filtered;
+        }
+        
+        // Render members grid
+        function renderMembers() {
+            const filteredMembers = filterMembers();
+            
+            if (filteredMembers.length === 0) {
+                noMembers.classList.remove('hidden');
+                membersGrid.innerHTML = '';
+                membersGrid.appendChild(noMembers);
+                return;
+            }
+            
+            noMembers.classList.add('hidden');
+            membersGrid.innerHTML = '';
+            
+            filteredMembers.forEach(member => {
+                const card = createMemberCard(member);
+                membersGrid.appendChild(card);
+            });
+        }
+        
+        // Populate district filter dropdown
+        function populateDistrictFilter() {
+            const districts = new Set(membersData.map(m => m.district).filter(d => d));
+            districtFilter.innerHTML = '<option value="">All Districts</option>';
+            
+            districts.forEach(district => {
+                const option = document.createElement('option');
+                option.value = district;
+                option.textContent = district;
+                districtFilter.appendChild(option);
+            });
+        }
+        
+        // Fetch data from API
+        async function fetchData() {
+            try {
+                updateApiStatus(false);
+                
+                const url = currentDistrict ? `${API_URL}?district=${encodeURIComponent(currentDistrict)}` : API_URL;
+                const response = await fetch(url);
+                
+                if (!response.ok) {
+                    throw new Error(`API responded with status: ${response.status}`);
+                }
+                
+                const data = await response.json();
+                
+                if (data.status && data.data) {
+                    membersData = data.data;
+                    updateStats(membersData);
+                    populateDistrictFilter();
+                    renderMembers();
+                    updateApiStatus(true, new Date());
+                    showNotification(`Loaded ${data.count} council members`, 'success');
+                } else {
+                    throw new Error('Invalid API response format');
+                }
+                
+            } catch (error) {
+                console.error('Error fetching data:', error);
+                showNotification(`Failed to load data: ${error.message}`, 'error');
+                updateApiStatus(false);
+                membersData = [];
+                renderMembers();
+            }
+        }
+        
+        // Show notification
+        function showNotification(message, type = 'info') {
+            // Remove existing notifications
+            const existingNotification = document.querySelector('.notification');
+            if (existingNotification) {
+                existingNotification.remove();
+            }
+            
+            // Create notification
+            const notification = document.createElement('div');
+            notification.className = `notification fixed top-4 right-4 px-6 py-3 rounded-lg shadow-lg text-white z-50 transform transition-all duration-300 ${
+                type === 'success' ? 'bg-green-600' : 
+                type === 'error' ? 'bg-red-600' : 
+                'bg-blue-600'
+            }`;
+            notification.innerHTML = `
+                <div class="flex items-center">
+                    <i class="fas ${
+                        type === 'success' ? 'fa-check-circle' : 
+                        type === 'error' ? 'fa-exclamation-circle' : 
+                        'fa-info-circle'
+                    } mr-3"></i>
+                    <span>${message}</span>
+                </div>
+            `;
+            
+            document.body.appendChild(notification);
+            
+            // Auto-remove after 5 seconds
+            setTimeout(() => {
+                notification.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => notification.remove(), 300);
+            }, 5000);
+        }
+        
+        // Event Listeners
+        refreshBtn.addEventListener('click', () => {
+            currentDistrict = '';
+            districtFilter.value = '';
+            fetchData();
+        });
+        
+        districtFilter.addEventListener('change', (e) => {
+            currentDistrict = e.target.value;
+            renderMembers();
+        });
+        
+        filterButtons.forEach(button => {
+            button.addEventListener('click', (e) => {
+                const filter = e.target.dataset.filter;
+                
+                // Update active button
+                filterButtons.forEach(btn => {
+                    btn.classList.remove('active', 'bg-primary-600', 'text-white');
+                    btn.classList.add('bg-gray-200', 'text-gray-700');
+                });
+                
+                e.target.classList.remove('bg-gray-200', 'text-gray-700');
+                e.target.classList.add('active', 'bg-primary-600', 'text-white');
+                
+                currentFilter = filter;
+                renderMembers();
+            });
+        });
+        
+        closeModalBtn.addEventListener('click', () => {
+            memberModal.classList.add('hidden');
+        });
+        
+        // Close modal when clicking outside
+        memberModal.addEventListener('click', (e) => {
+            if (e.target === memberModal) {
+                memberModal.classList.add('hidden');
+            }
+        });
+        
+        // Close modal with Escape key
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && !memberModal.classList.contains('hidden')) {
+                memberModal.classList.add('hidden');
+            }
+        });
+        
+        // Initialize
+        document.addEventListener('DOMContentLoaded', () => {
+            fetchData();
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Meeting Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: {
+                            50: '#eff6ff',
+                            100: '#dbeafe',
+                            500: '#3b82f6',
+                            600: '#2563eb',
+                            700: '#1d4ed8',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <div class="container mx-auto px-4 py-8">
+        <!-- Header -->
+        <header class="mb-10">
+            <div class="flex justify-between items-center mb-2">
+                <h1 class="text-3xl font-bold text-gray-800">Meeting Integration</h1>
+                
+            </div>
+            <p class="text-gray-600">View and manage scheduled meetings from the integrated API</p>
+        </header>
+
+        <!-- Stats Card -->
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-10">
+            <div class="bg-white rounded-xl shadow p-6">
+                <div class="flex items-center">
+                    <div class="p-3 rounded-lg bg-blue-100 text-blue-600 mr-4">
+                        <i class="fas fa-calendar-alt text-xl"></i>
+                    </div>
+                    <div>
+                        <p class="text-sm text-gray-500">Total Meetings</p>
+                        <h3 id="total-meetings" class="text-2xl font-bold text-gray-800">0</h3>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="bg-white rounded-xl shadow p-6">
+                <div class="flex items-center">
+                    <div class="p-3 rounded-lg bg-green-100 text-green-600 mr-4">
+                        <i class="fas fa-clock text-xl"></i>
+                    </div>
+                    <div>
+                        <p class="text-sm text-gray-500">Upcoming</p>
+                        <h3 id="upcoming-meetings" class="text-2xl font-bold text-gray-800">0</h3>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="bg-white rounded-xl shadow p-6">
+                <div class="flex items-center">
+                    <div class="p-3 rounded-lg bg-purple-100 text-purple-600 mr-4">
+                        <i class="fas fa-users text-xl"></i>
+                    </div>
+                    <div>
+                        <p class="text-sm text-gray-500">Committees</p>
+                        <h3 id="total-committees" class="text-2xl font-bold text-gray-800">0</h3>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="bg-white rounded-xl shadow p-6">
+                <div class="flex items-center">
+                    <div class="p-3 rounded-lg bg-amber-100 text-amber-600 mr-4">
+                        <i class="fas fa-map-marker-alt text-xl"></i>
+                    </div>
+                    <div>
+                        <p class="text-sm text-gray-500">On-site</p>
+                        <h3 id="onsite-meetings" class="text-2xl font-bold text-gray-800">0</h3>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="bg-white rounded-xl shadow mb-6 p-6">
+            <div class="flex flex-col md:flex-row justify-between items-center">
+                <h2 class="text-xl font-semibold text-gray-800 mb-4 md:mb-0">Meeting Schedule</h2>
+                <div class="flex space-x-4">
+                    <button id="refresh-btn" class="px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition flex items-center">
+                        <i class="fas fa-sync-alt mr-2"></i> Refresh Data
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="bg-white rounded-xl shadow overflow-hidden">
+            <div class="overflow-x-auto">
+                <table class="min-w-full divide-y divide-gray-200">
+                    <thead class="bg-gray-50">
+                        <tr>
+                            <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Title & Description</th>
+                            <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date & Time</th>
+                            <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Location</th>
+                            <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
+                            <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Committees</th>
+                            <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="meetings-table-body" class="bg-white divide-y divide-gray-200">
+                        <tr id="no-data-row">
+                            <td colspan="6" class="px-6 py-12 text-center">
+                                <div class="text-gray-400">
+                                    <i class="fas fa-calendar-times text-4xl mb-4"></i>
+                                    <p class="text-lg">No meetings found</p>
+                                    <p class="text-sm mt-2">Click "Refresh Data" to load meetings</p>
+                                </div>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- API Info Footer -->
+        <div class="mt-10 pt-6 border-t border-gray-200">
+            <div class="flex flex-col md:flex-row justify-between items-center text-sm text-gray-500">
+                <div class="mb-4 md:mb-0">
+                    <p>API Integration Status: <span id="api-status" class="font-medium text-gray-700">Not Connected</span></p>
+                    <p>Last Updated: <span id="last-updated" class="font-medium text-gray-700">Never</span></p>
+                </div>
+                <div class="flex items-center">
+                    <div id="status-indicator" class="w-3 h-3 rounded-full bg-gray-400 mr-2"></div>
+                    <span id="status-text">Disconnected from API</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        
+        const API_URL = 'http://localhost:8000/api/meetings';
+        
+        // DOM Elements
+        const meetingsTableBody = document.getElementById('meetings-table-body');
+        const noDataRow = document.getElementById('no-data-row');
+        const refreshBtn = document.getElementById('refresh-btn');
+        const viewJsonBtn = document.getElementById('view-json-btn');
+        const closeModalBtn = document.getElementById('close-modal-btn');
+        const jsonModal = document.getElementById('json-modal');
+        const jsonDisplay = document.getElementById('json-display');
+        const apiStatus = document.getElementById('api-status');
+        const lastUpdated = document.getElementById('last-updated');
+        const statusIndicator = document.getElementById('status-indicator');
+        const statusText = document.getElementById('status-text');
+        
+        // Stats elements
+        const totalMeetingsEl = document.getElementById('total-meetings');
+        const upcomingMeetingsEl = document.getElementById('upcoming-meetings');
+        const totalCommitteesEl = document.getElementById('total-committees');
+        const onsiteMeetingsEl = document.getElementById('onsite-meetings');
+        
+        let apiData = null;
+        
+        // Format time for display
+        function formatTime(timeString) {
+            if (!timeString) return 'N/A';
+            const time = new Date(`2000-01-01T${timeString}`);
+            return time.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        }
+        
+        // Format date for display
+        function formatDate(dateString) {
+            if (!dateString) return 'N/A';
+            const date = new Date(dateString);
+            return date.toLocaleDateString('en-US', { 
+                weekday: 'short', 
+                year: 'numeric', 
+                month: 'short', 
+                day: 'numeric' 
+            });
+        }
+        
+        // Calculate stats from data
+        function calculateStats(data) {
+            const meetings = data.data || [];
+            const total = meetings.length;
+            const upcoming = meetings.filter(m => m.is_upcoming).length;
+            const onsite = meetings.filter(m => m.location_type === 'onsite').length;
+            
+            // Count unique committees
+            const committeeSet = new Set();
+            meetings.forEach(meeting => {
+                if (meeting.committees && Array.isArray(meeting.committees)) {
+                    meeting.committees.forEach(c => committeeSet.add(c));
+                }
+            });
+            
+            return {
+                total,
+                upcoming,
+                onsite,
+                committees: committeeSet.size
+            };
+        }
+        
+        // Update stats display
+        function updateStats(data) {
+            const stats = calculateStats(data);
+            totalMeetingsEl.textContent = stats.total;
+            upcomingMeetingsEl.textContent = stats.upcoming;
+            onsiteMeetingsEl.textContent = stats.onsite;
+            totalCommitteesEl.textContent = stats.committees;
+        }
+        
+        // Update API status display
+        function updateApiStatus(connected, timestamp) {
+            if (connected) {
+                apiStatus.textContent = 'Connected';
+                apiStatus.className = 'font-medium text-green-600';
+                statusIndicator.className = 'w-3 h-3 rounded-full bg-green-500 mr-2';
+                statusText.textContent = 'Connected to API';
+                statusText.className = 'text-green-600';
+                
+                if (timestamp) {
+                    const time = new Date(timestamp);
+                    lastUpdated.textContent = time.toLocaleTimeString();
+                }
+            } else {
+                apiStatus.textContent = 'Not Connected';
+                apiStatus.className = 'font-medium text-red-600';
+                statusIndicator.className = 'w-3 h-3 rounded-full bg-red-500 mr-2';
+                statusText.textContent = 'Disconnected from API';
+                statusText.className = 'text-red-600';
+            }
+        }
+        
+        // Render meetings table
+        function renderMeetings(data) {
+            const meetings = data.data || [];
+            
+            if (meetings.length === 0) {
+                noDataRow.classList.remove('hidden');
+                meetingsTableBody.innerHTML = '';
+                meetingsTableBody.appendChild(noDataRow);
+                return;
+            }
+            
+            noDataRow.classList.add('hidden');
+            meetingsTableBody.innerHTML = '';
+            
+            meetings.forEach(meeting => {
+                const row = document.createElement('tr');
+                row.className = 'hover:bg-gray-50 transition';
+                
+                // Status badge
+                let statusBadge = '';
+                if (meeting.status === 'scheduled') {
+                    statusBadge = '<span class="px-3 py-1 text-xs font-medium bg-blue-100 text-blue-800 rounded-full">Scheduled</span>';
+                } else if (meeting.status === 'completed') {
+                    statusBadge = '<span class="px-3 py-1 text-xs font-medium bg-green-100 text-green-800 rounded-full">Completed</span>';
+                } else if (meeting.status === 'cancelled') {
+                    statusBadge = '<span class="px-3 py-1 text-xs font-medium bg-red-100 text-red-800 rounded-full">Cancelled</span>';
+                } else {
+                    statusBadge = '<span class="px-3 py-1 text-xs font-medium bg-gray-100 text-gray-800 rounded-full">Unknown</span>';
+                }
+                
+                // Committees badges
+                let committeesHtml = '<div class="flex flex-wrap gap-1">';
+                if (meeting.committees && meeting.committees.length > 0) {
+                    meeting.committees.forEach(committee => {
+                        committeesHtml += `<span class="px-2 py-1 text-xs bg-gray-100 text-gray-700 rounded">${committee}</span>`;
+                    });
+                } else {
+                    committeesHtml += '<span class="text-gray-400 text-sm">None</span>';
+                }
+                committeesHtml += '</div>';
+                
+                // Location badge
+                let locationBadge = '';
+                if (meeting.location_type === 'onsite') {
+                    locationBadge = '<span class="px-3 py-1 text-xs font-medium bg-amber-100 text-amber-800 rounded-full flex items-center"><i class="fas fa-map-marker-alt mr-1"></i> On-site</span>';
+                } else if (meeting.location_type === 'online') {
+                    locationBadge = '<span class="px-3 py-1 text-xs font-medium bg-purple-100 text-purple-800 rounded-full flex items-center"><i class="fas fa-video mr-1"></i> Online</span>';
+                } else {
+                    locationBadge = '<span class="px-3 py-1 text-xs font-medium bg-gray-100 text-gray-800 rounded-full">N/A</span>';
+                }
+                
+                row.innerHTML = `
+                    <td class="px-6 py-4">
+                        <div class="font-medium text-gray-900">${meeting.title || 'Untitled Meeting'}</div>
+                        <div class="text-sm text-gray-500 mt-1">${meeting.description || 'No description provided'}</div>
+                    </td>
+                    <td class="px-6 py-4">
+                        <div class="font-medium text-gray-900">${meeting.formatted_date || formatDate(meeting.date)}</div>
+                        <div class="text-sm text-gray-500">${meeting.formatted_time || formatTime(meeting.time)}</div>
+                    </td>
+                    <td class="px-6 py-4">
+                        ${locationBadge}
+                        <div class="text-xs text-gray-500 mt-1">${meeting.location_display || ''}</div>
+                    </td>
+                    <td class="px-6 py-4">
+                        ${statusBadge}
+                        ${meeting.is_upcoming ? '<div class="text-xs text-green-600 mt-1">Upcoming</div>' : ''}
+                    </td>
+                    <td class="px-6 py-4">
+                        ${committeesHtml}
+                    </td>
+                    <td class="px-6 py-4">
+                        <div class="flex space-x-2">
+                            <button class="text-primary-600 hover:text-primary-800" title="View Details">
+                                <i class="fas fa-eye"></i>
+                            </button>
+                            <button class="text-gray-600 hover:text-gray-800" title="View Agenda">
+                                <i class="fas fa-file-alt"></i>
+                            </button>
+                            <button class="text-gray-600 hover:text-gray-800" title="Copy ID">
+                                <i class="fas fa-copy"></i>
+                            </button>
+                        </div>
+                    </td>
+                `;
+                
+                meetingsTableBody.appendChild(row);
+            });
+        }
+        
+        // Fetch data from API
+        async function fetchData() {
+            try {
+                updateApiStatus(false);
+                
+                const response = await fetch(API_URL);
+                
+                if (!response.ok) {
+                    throw new Error(`API responded with status: ${response.status}`);
+                }
+                
+                const data = await response.json();
+                apiData = data;
+                
+                // Update UI
+                updateStats(data);
+                renderMeetings(data);
+                updateApiStatus(true, new Date());
+                
+                // Show success message
+                showNotification('Data loaded successfully', 'success');
+                
+            } catch (error) {
+                console.error('Error fetching data:', error);
+                showNotification(`Failed to load data: ${error.message}`, 'error');
+                updateApiStatus(false);
+            }
+        }
+        
+        // Show notification
+        function showNotification(message, type = 'info') {
+            // Remove existing notifications
+            const existingNotification = document.querySelector('.notification');
+            if (existingNotification) {
+                existingNotification.remove();
+            }
+            
+            // Create notification
+            const notification = document.createElement('div');
+            notification.className = `notification fixed top-4 right-4 px-6 py-3 rounded-lg shadow-lg text-white z-50 transform transition-all duration-300 ${
+                type === 'success' ? 'bg-green-600' : 
+                type === 'error' ? 'bg-red-600' : 
+                'bg-blue-600'
+            }`;
+            notification.innerHTML = `
+                <div class="flex items-center">
+                    <i class="fas ${
+                        type === 'success' ? 'fa-check-circle' : 
+                        type === 'error' ? 'fa-exclamation-circle' : 
+                        'fa-info-circle'
+                    } mr-3"></i>
+                    <span>${message}</span>
+                </div>
+            `;
+            
+            document.body.appendChild(notification);
+            
+            // Auto-remove after 5 seconds
+            setTimeout(() => {
+                notification.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => notification.remove(), 300);
+            }, 5000);
+        }
+        
+        // Event Listeners
+        refreshBtn.addEventListener('click', fetchData);
+        
+        viewJsonBtn.addEventListener('click', () => {
+            if (apiData) {
+                jsonDisplay.textContent = JSON.stringify(apiData, null, 2);
+                jsonModal.classList.remove('hidden');
+            } else {
+                showNotification('No data to display. Please refresh first.', 'error');
+            }
+        });
+        
+        closeModalBtn.addEventListener('click', () => {
+            jsonModal.classList.add('hidden');
+        });
+        
+        // Close modal when clicking outside
+        jsonModal.addEventListener('click', (e) => {
+            if (e.target === jsonModal) {
+                jsonModal.classList.add('hidden');
+            }
+        });
+        
+        // Close modal with Escape key
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && !jsonModal.classList.contains('hidden')) {
+                jsonModal.classList.add('hidden');
+            }
+        });
+        
+        // Initialize
+        document.addEventListener('DOMContentLoaded', () => {
+            fetchData();
+        });
+    </script>
+</body>
+</html>
